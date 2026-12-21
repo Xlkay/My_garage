@@ -16,8 +16,9 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle assembleDebug --stacktrace
+      - run: cp app/build/outputs/apk/debug/app-debug.apk My-Garage-0.6.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: My-Garage-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: My-Garage-0.6
+          path: My-Garage-0.6.apk
           if-no-files-found: error
