@@ -1,2 +1,2 @@
 plugins { id 'com.android.application' version '8.7.3' }
-android { namespace 'com.mygarage.app'; compileSdk 35; defaultConfig { applicationId 'com.mygarage.app'; minSdk 26; targetSdk 34; versionCode 7; versionName '0.7' } }
+android { namespace 'com.mygarage.app'; compileSdk 35; defaultConfig { applicationId 'com.mygarage.app'; minSdk 26; targetSdk 34; versionCode 10; versionName '1.0' } }
