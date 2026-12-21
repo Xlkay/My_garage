@@ -24,8 +24,10 @@ workflows:
           set -e
           curl -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/garage-gradle.zip
           unzip -q /tmp/garage-gradle.zip -d /tmp/garage-gradle
+          mkdir -p app/src/main/assets
+          curl -fsSL 'https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf' -o app/src/main/assets/Inter.ttf
           /tmp/garage-gradle/gradle-8.9/bin/gradle assembleDebug --stacktrace
           mkdir -p build-artifacts
-          cp app/build/outputs/apk/debug/app-debug.apk build-artifacts/My-Garage-1.3.apk
+          cp app/build/outputs/apk/debug/app-debug.apk build-artifacts/My-Garage-1.4.apk
     artifacts:
       - build-artifacts/*.apk
