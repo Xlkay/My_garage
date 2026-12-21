@@ -26,6 +26,6 @@ workflows:
           unzip -q /tmp/garage-gradle.zip -d /tmp/garage-gradle
           /tmp/garage-gradle/gradle-8.9/bin/gradle assembleDebug --stacktrace
           mkdir -p build-artifacts
-          cp app/build/outputs/apk/debug/app-debug.apk build-artifacts/My-Garage-1.2.apk
+          cp app/build/outputs/apk/debug/app-debug.apk build-artifacts/My-Garage-1.3.apk
     artifacts:
       - build-artifacts/*.apk
