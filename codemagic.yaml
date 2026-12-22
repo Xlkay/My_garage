@@ -28,6 +28,6 @@ workflows:
           curl -fsSL 'https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf' -o app/src/main/assets/Inter.ttf
           /tmp/garage-gradle/gradle-8.9/bin/gradle assembleDebug --stacktrace
           mkdir -p build-artifacts
-          cp app/build/outputs/apk/debug/app-debug.apk build-artifacts/My-Garage-3.4.apk
+          cp app/build/outputs/apk/debug/app-debug.apk build-artifacts/My-Garage-3.5.apk
     artifacts:
       - build-artifacts/*.apk
