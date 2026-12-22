@@ -1,33 +1,27 @@
 workflows:
   android-debug:
-    name: My Garage Android APK
-    max_build_duration: 30
+    name: My Garage 4.0 APK
+    max_build_duration: 35
     instance_type: mac_mini_m2
     environment:
       java: 17
     scripts:
-      - name: Install Android SDK packages
-        script: |
-          set -e
-          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
-          mkdir -p "$ANDROID_HOME"
-          SDK_TMP="$(mktemp -d)"
-          curl -fsSL https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip -o "$SDK_TMP/tools.zip"
-          unzip -q "$SDK_TMP/tools.zip" -d "$SDK_TMP"
-          SDKMANAGER="$SDK_TMP/cmdline-tools/bin/sdkmanager"
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --version
-          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
-          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
-      - name: Build APK with Gradle 8.9
-        script: |
-          set -e
-          curl -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/garage-gradle.zip
-          unzip -q /tmp/garage-gradle.zip -d /tmp/garage-gradle
-          mkdir -p app/src/main/assets
-          curl -fsSL 'https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf' -o app/src/main/assets/Inter.ttf
-          /tmp/garage-gradle/gradle-8.9/bin/gradle assembleDebug --stacktrace
-          mkdir -p build-artifacts
-          cp app/build/outputs/apk/debug/app-debug.apk build-artifacts/My-Garage-3.5.apk
+      - name: Build My Garage and the separate preview
+        script: bash ci/build.sh debug
     artifacts:
       - build-artifacts/*.apk
+      - build-artifacts/*.txt
+  android-signed:
+    name: My Garage 4.0 Signed APK
+    max_build_duration: 35
+    instance_type: mac_mini_m2
+    environment:
+      java: 17
+      android_signing:
+        - my_garage
+    scripts:
+      - name: Build with the existing My Garage signing key
+        script: bash ci/build.sh release
+    artifacts:
+      - build-artifacts/*.apk
+      - build-artifacts/*.txt

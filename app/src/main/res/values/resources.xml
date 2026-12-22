@@ -1,0 +1,10 @@
+<resources>
+    <style name="TripTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#57DFD2</item>
+        <item name="android:windowBackground">#080F1C</item>
+        <item name="android:statusBarColor">#080F1C</item>
+        <item name="android:navigationBarColor">#080F1C</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
