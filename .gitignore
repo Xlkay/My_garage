@@ -6,6 +6,10 @@ build-artifacts/
 *.apk
 *.keystore
 *.jks
+*.p12
+*.pfx
+keystore.properties
+key.properties
 *.aab
 *.iml
 app/src/main/assets/Inter.ttf

@@ -6,26 +6,44 @@ if [[ "${2:-preview}" != preview || $# -gt 2 ]]; then
     echo "This branch updates My Garage Test only." >&2
     exit 2
 fi
-variant="${1:-auto}"
-if [[ "$variant" = auto ]]; then
-    if [[ -n "${CM_KEYSTORE_PATH:-}" ]]; then variant=release; else variant=debug; fi
+# Only explicitly requested emulator builds may use the SDK debug key.
+variant="${1:-release}"
+if [[ "$variant" = auto ]]; then variant=release; fi
+case "$variant" in
+    release)
+        out="build-artifacts/signed-test"
+        suffix=Signed
+        task=assembleRelease
+        ;;
+    debug)
+        if [[ -n "${CM_BUILD_ID:-}" || -n "${CM_WORKFLOW_ID:-}" ]]; then
+            echo "Codemagic must sign with the stored Android key my_garage." >&2
+            exit 2
+        fi
+        out="build-artifacts/emulator"
+        suffix=Emulator
+        task=assembleDebug
+        ;;
+    *) echo "Expected debug or release" >&2; exit 2 ;;
+esac
+mkdir -p "$out"
+# A failed retry must not leave a previously published APK in the artifact glob.
+rm -f "$out"/My-Garage-*-Test-"$suffix".apk
+if [[ "$variant" = release ]]; then
+    : "${CM_KEYSTORE_PATH:?Configure the Android signing identity my_garage in Codemagic}"
+    : "${CM_KEYSTORE_PASSWORD:?Missing keystore password}"
+    : "${CM_KEY_ALIAS:?Missing signing alias}"
+    : "${CM_KEY_PASSWORD:?Missing signing password}"
+    if [[ ! -s "$CM_KEYSTORE_PATH" ]]; then
+        echo "Cannot read the configured Android keystore." >&2
+        exit 1
+    fi
 fi
 version="$(sed -n 's/^garageVersion=//p' gradle.properties)"
 release="$(sed -n 's/^garageRelease=//p' gradle.properties)"
 serial="${PROJECT_BUILD_NUMBER:-0}"
 [[ "$release" =~ ^[1-9][0-9]*$ && "$serial" =~ ^[0-9]+$ && "$version" =~ ^[0-9]+([.][0-9]+)+$ ]] || exit 2
 code=$((release * 100000 + 10#$serial))
-case "$variant" in
-    release)
-        : "${CM_KEYSTORE_PATH:?Configure android_signing my_garage in Codemagic}"
-        : "${CM_KEYSTORE_PASSWORD:?Missing keystore password}"
-        : "${CM_KEY_ALIAS:?Missing signing alias}"
-        : "${CM_KEY_PASSWORD:?Missing signing password}"
-        test -f "$CM_KEYSTORE_PATH" ;;
-    debug) ;;
-    *) echo "Expected debug or release" >&2; exit 2 ;;
-esac
-
 export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 tools="$ANDROID_HOME/build-tools/35.0.0"
 tmp="$(mktemp -d)"
@@ -56,16 +74,7 @@ if [[ -z "${GARAGE_GRADLE:-}" ]]; then
     GARAGE_GRADLE="$tmp/gradle-8.9/bin/gradle"
 fi
 
-# Never publish an APK from another identity, build type, or a previous run.
-out="build-artifacts/test-update"
-dest="$out/My-Garage-$version-Test-Update.apk"
-mkdir -p "$out"
-rm -f "$out"/My-Garage-*-Test-Update.apk
-if [[ "$variant" == release ]]; then
-    task=assembleRelease
-else
-    task=assembleDebug
-fi
+dest="$out/My-Garage-$version-Test-$suffix.apk"
 "$GARAGE_GRADLE" --stacktrace ":app:$task"
 apk="app/build/outputs/apk/$variant/app-$variant.apk"
 bash ci/verify-update.sh "$apk" "$version" "$code"

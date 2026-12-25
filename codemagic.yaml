@@ -1,20 +1,19 @@
 workflows:
-  android-debug:
-    name: My Garage 4.2 Test Update
+  android-preview-signed:
+    name: My Garage 4.2 Test Signed
     max_build_duration: 35
     instance_type: mac_mini_m2
     environment:
       java: 17
-      # For a 4.1 copy signed with a stored key use the SAME identity here:
-      # android_signing:
-      #   - my_garage
+      android_signing:
+        - my_garage
     cache:
       cache_paths:
-        - ~/.my-garage-test-certificate
+        - ~/.my-garage-test-release-certificate
     scripts:
-      - name: Build and verify the My Garage Test update
+      - name: Build Test with the saved Android signing identity
         script: |
-          export GARAGE_CERT_CACHE="$HOME/.my-garage-test-certificate"
-          bash ci/build.sh
+          export GARAGE_CERT_CACHE="$HOME/.my-garage-test-release-certificate"
+          bash ci/build.sh release
     artifacts:
-      - build-artifacts/test-update/My-Garage-*-Test-Update.apk
+      - build-artifacts/signed-test/My-Garage-*-Test-Signed.apk

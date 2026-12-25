@@ -49,11 +49,11 @@ if [[ -n "${GARAGE_CERT_CACHE:-}" ]]; then
     mkdir -p "$GARAGE_CERT_CACHE"
     fingerprint="$GARAGE_CERT_CACHE/test.sha256"
     if [[ -f "$fingerprint" ]]; then
-        verify_signer "$(cat "$fingerprint")" 'the previous Codemagic build'
+        verify_signer "$(cat "$fingerprint")" 'the previous signed Codemagic build'
     else
         printf '%s\n' "$actual" > "$fingerprint"
         if [[ -z "${GARAGE_PREVIOUS_APK:-}${GARAGE_PREVIEW_CERT_SHA256:-}" ]]; then
-            echo "First signing fingerprint recorded. The phone must verify the signature of the installed 4.1."
+            echo "First release fingerprint recorded. This does not prove compatibility with the 4.1 installation."
         fi
     fi
 fi

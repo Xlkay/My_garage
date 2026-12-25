@@ -236,7 +236,7 @@ final class Manage {
   static void checkUpdate(PackageInfo local, PackageInfo apk) {
     if (apk == null || !local.packageName.equals(apk.packageName))
       throw new IllegalArgumentException(
-          "Этот APK не обновит My Garage Тест. Выбери файл Test-Update.");
+          "Этот APK не обновит My Garage Тест. Выбери файл Test-Signed.apk.");
     if (version(apk) <= version(local))
       throw new IllegalArgumentException("Выбери более новую версию My Garage");
     if (!sameSigner(local, apk))
