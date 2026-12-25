@@ -319,13 +319,7 @@ public class MainActivity extends Activity {
     TextView brand = text("MY GARAGE", 22, accent);
     brand.setTypeface(brand.getTypeface(), android.graphics.Typeface.BOLD);
     header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-    TextView version =
-        text(
-            "v"
-                + BuildConfig.VERSION_NAME
-                + (BuildConfig.APPLICATION_ID.endsWith(".preview") ? "   ТЕСТ" : ""),
-            12,
-            muted);
+    TextView version = text("v" + BuildConfig.VERSION_NAME + "   ТЕСТ", 12, muted);
     header.addView(version);
     shell.addView(header);
     String[] names = {"Главная", "Гараж", "Т.О.", "Календарь", "Финансы", "Ещё"};

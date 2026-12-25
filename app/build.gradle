@@ -1,7 +1,6 @@
 plugins { id 'com.android.application' version '8.7.3' }
 
 def signingStore = System.getenv("CM_KEYSTORE_PATH")
-def preview = providers.gradleProperty("preview").isPresent()
 def releaseName = providers.gradleProperty("garageVersion").get()
 def releaseNumber = providers.gradleProperty("garageRelease").get().toInteger()
 // A project-wide counter is shared by all Codemagic workflows. Local builds use the release floor.
@@ -10,17 +9,22 @@ if (buildIndex < 0 || buildIndex >= 100000) {
     throw new GradleException("PROJECT_BUILD_NUMBER outside the reserved version range")
 }
 def buildCode = Math.addExact(Math.multiplyExact(releaseNumber, 100000), buildIndex)
+if (buildCode < 4200000 || buildCode > 2100000000) {
+    throw new GradleException("Update must be newer than every 4.1 build")
+}
 android {
     namespace 'com.mygarage.app'
     compileSdk 35
     buildToolsVersion '35.0.0'
     defaultConfig {
-        applicationId (preview ? "com.mygarage.app.preview" : "com.mygarage.app")
+        // This is the package already installed as My Garage 4.1 Тест.
+        // Never put a version, signing mode or build type in the ID.
+        applicationId "com.mygarage.app.preview"
         minSdk 26
         targetSdk 35
         versionCode buildCode
         versionName releaseName
-        resValue "string", "app_name", ("My Garage " + releaseName + (preview ? " Тест" : ""))
+        resValue "string", "app_name", "My Garage ${releaseName} Тест"
     }
     if (signingStore) {
         signingConfigs {

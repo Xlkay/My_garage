@@ -1,10 +1,20 @@
-name: Android APK
+name: Android update check
 on: [push, workflow_dispatch]
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 447f4cc224017ccd482f7e30c7fa03fcea8a18d0
+          path: baseline-4.1
+          persist-credentials: false
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -15,10 +25,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle :app:testDebugUnitTest :app:lintDebug --stacktrace
-      - run: GARAGE_GRADLE="$(command -v gradle)" bash ci/build.sh debug main
-      - uses: actions/upload-artifact@v4
+      - name: Build 4.1 Test and check the new APK against it
+        run: |
+          gradle -p baseline-4.1 -Ppreview :app:assembleDebug
+          export GARAGE_PREVIOUS_APK="$PWD/baseline-4.1/app/build/outputs/apk/debug/app-debug.apk"
+          GARAGE_GRADLE="$(command -v gradle)" bash ci/build.sh debug
+      - name: Allow only the hosted runner user to access its emulator
+        run: |
+          if [ ! -w /dev/kvm ]; then sudo chown "$(id -u)" /dev/kvm; fi
+      - name: Upgrade the installed 4.1 Test app with a populated garage
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
-          name: My-Garage-Main
-          path: build-artifacts/main-debug/*.apk
-          if-no-files-found: error
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: python3 ci/test-upgrade.py baseline-4.1/app/build/outputs/apk/debug/app-debug.apk build-artifacts/test-update/*.apk
+      - run: gradle :app:testDebugUnitTest :app:lintDebug --stacktrace
+      # The GitHub runner has a different signer. Only Codemagic distributes APKs.

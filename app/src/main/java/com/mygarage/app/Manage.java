@@ -87,9 +87,7 @@ final class Manage {
                     })
                 .show());
     a.card(
-        "My Garage  "
-            + BuildConfig.VERSION_NAME
-            + (BuildConfig.APPLICATION_ID.endsWith(".preview") ? " · Тест" : ""),
+        a.getString(R.string.app_name),
         "Километры  ·  гривны\n"
             + "Данные хранятся на телефоне\n"
             + "Vehicle data by VehiclesDB (vehiclesdb.com)");
@@ -238,7 +236,7 @@ final class Manage {
   static void checkUpdate(PackageInfo local, PackageInfo apk) {
     if (apk == null || !local.packageName.equals(apk.packageName))
       throw new IllegalArgumentException(
-          "APK для другой версии приложения. Проверь, выбрана ли сборка «Тест» или основная.");
+          "Этот APK не обновит My Garage Тест. Выбери файл Test-Update.");
     if (version(apk) <= version(local))
       throw new IllegalArgumentException("Выбери более новую версию My Garage");
     if (!sameSigner(local, apk))
@@ -273,9 +271,14 @@ final class Manage {
                       if (a.isDestroyed()) return;
                       progress.dismiss();
                       new GarageDialog(a)
-                          .title("Обновить My Garage до " + apk.versionName + "?")
+                          .title("Обновить My Garage Тест?")
                           .message(
-                              "Подпись совпадает. Подтверди обновление в системном окне Android.")
+                              local.versionName
+                                  + " → "
+                                  + apk.versionName
+                                  + "\n"
+                                  + "Карточки, документы и настройки сохранятся. Подтверди"
+                                  + " обновление в Android.")
                           .negative("Отмена", null)
                           .positive(
                               "Обновить",

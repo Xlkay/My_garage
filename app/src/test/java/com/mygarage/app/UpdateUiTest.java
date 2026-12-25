@@ -253,7 +253,7 @@ public class UpdateUiTest {
   }
 
   @Test
-  public void packageReplacedAndLaunchKeepFourPointZeroData() throws Exception {
+  public void packageReplacedAndLaunchKeepExistingGarageAndFiles() throws Exception {
     String mediaId = GarageData.id();
     File f = FilesBox.media(app, mediaId);
     byte[] content = {1, 4, 9, 16};
@@ -303,8 +303,11 @@ public class UpdateUiTest {
       assertEquals(200, a.trips.getJSONObject(0).getInt("km"));
       assertEquals(1, a.events.length());
       assertArrayEquals(content, Files.readAllBytes(f.toPath()));
-      assertTrue(a.getString(R.string.app_name).contains(BuildConfig.VERSION_NAME));
-      assertTrue(BuildConfig.VERSION_CODE > 40);
+      assertEquals("com.mygarage.app.preview", BuildConfig.APPLICATION_ID);
+      assertEquals("com.mygarage.app.preview", a.getPackageName());
+      assertEquals(
+          "My Garage " + BuildConfig.VERSION_NAME + " Тест", a.getString(R.string.app_name));
+      assertTrue(BuildConfig.VERSION_CODE > 4199999);
     }
   }
 
@@ -320,17 +323,22 @@ public class UpdateUiTest {
   @Test
   public void onlyNewerBuildOfSameAppAndSignerCanReplaceInstalledApp() {
     String preview = "com.mygarage.app.preview";
-    PackageInfo installed = apk(preview, 40, "aabb"), next = apk(preview, 4100020, "aabb");
+    PackageInfo installed = apk(preview, 4100020, "aabb");
+    PackageInfo next = apk(BuildConfig.APPLICATION_ID, BuildConfig.VERSION_CODE, "aabb");
+    Manage.checkUpdate(apk(preview, 40, "aabb"), installed);
     Manage.checkUpdate(installed, next);
-    Manage.checkUpdate(next, apk(preview, 4100021, "aabb"));
+    Manage.checkUpdate(apk(preview, 4199999, "aabb"), next);
+    Manage.checkUpdate(next, apk(preview, BuildConfig.VERSION_CODE + 1L, "aabb"));
     assertThrows(IllegalArgumentException.class, () -> Manage.checkUpdate(next, installed));
     assertThrows(IllegalArgumentException.class, () -> Manage.checkUpdate(next, next));
     assertThrows(
         IllegalArgumentException.class,
-        () -> Manage.checkUpdate(installed, apk("com.mygarage.app", 4100020, "aabb")));
+        () ->
+            Manage.checkUpdate(
+                installed, apk("com.mygarage.app", BuildConfig.VERSION_CODE, "aabb")));
     assertThrows(
         IllegalArgumentException.class,
-        () -> Manage.checkUpdate(installed, apk(preview, 4100020, "bbcc")));
+        () -> Manage.checkUpdate(installed, apk(preview, BuildConfig.VERSION_CODE, "bbcc")));
     next.signingInfo = null;
     assertThrows(IllegalArgumentException.class, () -> Manage.checkUpdate(installed, next));
   }
