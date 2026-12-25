@@ -2,17 +2,25 @@ plugins { id 'com.android.application' version '8.7.3' }
 
 def signingStore = System.getenv("CM_KEYSTORE_PATH")
 def preview = providers.gradleProperty("preview").isPresent()
+def releaseName = providers.gradleProperty("garageVersion").get()
+def releaseNumber = providers.gradleProperty("garageRelease").get().toInteger()
+// A project-wide counter is shared by all Codemagic workflows. Local builds use the release floor.
+def buildIndex = providers.environmentVariable("PROJECT_BUILD_NUMBER").orElse("0").get().toInteger()
+if (buildIndex < 0 || buildIndex >= 100000) {
+    throw new GradleException("PROJECT_BUILD_NUMBER outside the reserved version range")
+}
+def buildCode = Math.addExact(Math.multiplyExact(releaseNumber, 100000), buildIndex)
 android {
     namespace 'com.mygarage.app'
     compileSdk 35
     buildToolsVersion '35.0.0'
     defaultConfig {
-        applicationId 'com.mygarage.app'
+        applicationId (preview ? "com.mygarage.app.preview" : "com.mygarage.app")
         minSdk 26
         targetSdk 35
-        versionCode 40
-        versionName "4.0"
-        resValue "string", "app_name", (preview ? "My Garage Тест" : "My Garage")
+        versionCode buildCode
+        versionName releaseName
+        resValue "string", "app_name", ("My Garage " + releaseName + (preview ? " Тест" : ""))
     }
     if (signingStore) {
         signingConfigs {
@@ -25,15 +33,15 @@ android {
         }
     }
     buildTypes {
-        debug {
-            if (preview) applicationIdSuffix '.preview'
-        }
         release {
             if (signingStore) signingConfig signingConfigs.stable
         }
     }
     buildFeatures { buildConfig true }
-    testOptions { unitTests.includeAndroidResources = true }
+    testOptions {
+        unitTests.includeAndroidResources = true
+        unitTests.all { maxHeapSize = "1750m" }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

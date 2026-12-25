@@ -13,7 +13,7 @@ final class ClusterArt extends View {
   private final int icon, color;
 
   public ClusterArt(Context c, android.util.AttributeSet attrs) {
-    this(c, ROAD, TripActivity.MINT);
+    this(c, ROAD, new GarageStyle(c).accent);
   }
 
   ClusterArt(Context c, int icon, int color) {
@@ -49,11 +49,11 @@ final class ClusterArt extends View {
       route.cubicTo(21, 49, 133, 87, 114, 50);
       route.cubicTo(99, 23, 65, 47, 67, 22);
       route.cubicTo(69, 9, 104, 13, 138, 13);
-      stroke(0x0E57DFD2, 28);
+      stroke(0x1469B9FF, 28);
       c.drawPath(route, p);
-      stroke(0x1957DFD2, 18);
+      stroke(0x2469B9FF, 18);
       c.drawPath(route, p);
-      stroke(0xFF19404B, 11);
+      stroke(0xFF1b4169, 11);
       c.drawPath(route, p);
       stroke(color, 1.9f);
       p.setPathEffect(dashes);
@@ -61,7 +61,7 @@ final class ClusterArt extends View {
       p.setPathEffect(null);
       dot(c, 19, 93, 8, color);
       dot(c, 19, 93, 4, 0xFF112738);
-      dot(c, 138, 13, 12, 0x3057DFD2);
+      dot(c, 138, 13, 12, 0x3069b9ff);
       dot(c, 138, 13, 7, color);
       dot(c, 138, 13, 3, 0xFF112738);
       c.save();

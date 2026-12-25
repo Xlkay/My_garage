@@ -133,7 +133,7 @@ public class GarageAndroidTest {
       var form = a.profileDialog;
       assertTrue(form.isShowing());
       render(form.getWindow().getDecorView(), "newcar");
-      View button = find(form.getWindow().getDecorView(), "Выбрать марку   ›");
+      View button = find(form.getWindow().getDecorView(), "Выбрать марку");
       assertTrue(button.performClick());
       var dialog = ShadowAlertDialog.getLatestAlertDialog();
       assertTrue(dialog.isShowing());

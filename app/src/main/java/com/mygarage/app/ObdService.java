@@ -40,16 +40,17 @@ public final class ObdService extends Service {
       BluetoothManager manager = a.getSystemService(BluetoothManager.class);
       BluetoothAdapter bt = manager == null ? null : manager.getAdapter();
       if (bt == null || !bt.isEnabled() || bt.getBondedDevices().isEmpty()) {
-        new AlertDialog.Builder(a)
-            .setMessage(
+        new GarageDialog(a)
+            .title("Подключение OBD2")
+            .message(
                 "Включи Bluetooth и сопряги OBD2-адаптер в настройках телефона. Поддерживается"
                     + " Bluetooth Classic.")
-            .setPositiveButton(
+            .positive(
                 "Bluetooth",
                 (d, w) ->
                     a.startActivity(
                         new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)))
-            .setNegativeButton("Назад", null)
+            .negative("Назад", null)
             .show();
         return;
       }
@@ -62,10 +63,12 @@ public final class ObdService extends Service {
                 + "   ·   "
                 + device.getAddress().substring(12);
       }
-      new AlertDialog.Builder(a)
-          .setTitle("Выбери свой OBD2-адаптер")
-          .setItems(
+      new GarageDialog(a)
+          .title("Выбери свой OBD2-адаптер")
+          .items(
               names,
+              -1,
+              new GarageIcon.Mark[] {GarageIcon.Mark.BLUETOOTH},
               (d, i) -> {
                 try {
                   a.startForegroundService(
@@ -75,7 +78,6 @@ public final class ObdService extends Service {
                   Toast.makeText(a, "Не удалось запустить OBD2", Toast.LENGTH_LONG).show();
                 }
               })
-          .setNegativeButton("Отмена", null)
           .show();
     } catch (RuntimeException e) {
       Toast.makeText(a, "Проверь Bluetooth и разрешения", Toast.LENGTH_LONG).show();

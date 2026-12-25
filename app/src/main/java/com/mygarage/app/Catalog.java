@@ -131,20 +131,20 @@ final class Catalog {
     try (InputStream in = a.getAssets().open("ATTRIBUTION.md")) {
       ByteArrayOutputStream buf = new ByteArrayOutputStream();
       FilesBox.copy(in, buf, 200000);
-      new AlertDialog.Builder(a)
-          .setTitle("Источники каталога")
-          .setMessage(
+      new GarageDialog(a)
+          .title("Источники каталога")
+          .message(
               "Vehicle data by VehiclesDB (vehiclesdb.com) · CC BY 4.0 · v2026.12.2\n"
                   + "Выбраны четыре категории, модели сгруппированы по маркам.\n\n"
                   + "Логотипы — Simple Icons 13.21.0 (simpleicons.org). Права на товарные знаки"
                   + " принадлежат их владельцам.\n\n"
                   + buf.toString("UTF-8"))
-          .setNeutralButton(
+          .neutral(
               "VehiclesDB",
               (d, w) ->
                   a.startActivity(
                       new Intent(Intent.ACTION_VIEW, Uri.parse("https://vehiclesdb.com"))))
-          .setPositiveButton("Закрыть", null)
+          .positive("Закрыть", null)
           .show();
     } catch (Exception e) {
       a.notice("Vehicle data by VehiclesDB (vehiclesdb.com)");
@@ -253,10 +253,12 @@ final class Catalog {
       block.addView(model);
       type.setOnClickListener(
           v ->
-              new AlertDialog.Builder(a)
-                  .setTitle("Тип транспорта")
-                  .setItems(
+              new GarageDialog(a)
+                  .title("Тип транспорта")
+                  .items(
                       LABELS,
+                      kind,
+                      GarageIcon.VEHICLES,
                       (d, i) -> {
                         if (i != kind) {
                           clearPrevious();
@@ -274,20 +276,23 @@ final class Catalog {
 
     TextView cell() {
       TextView t = a.text("", 16, a.ink);
-      t.setPadding(a.dp(14), a.dp(13), a.dp(12), a.dp(13));
-      t.setBackground(a.shape(a.bg, 12));
-      t.setGravity(Gravity.CENTER_VERTICAL);
+      a.ui.selector(t, null);
       LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-      p.topMargin = a.dp(5);
-      p.bottomMargin = a.dp(5);
+      p.topMargin = a.ui.dp(4);
+      p.bottomMargin = a.ui.dp(4);
       t.setLayoutParams(p);
       return t;
     }
 
     void refresh() {
-      type.setText(LABELS[kind] + "   ⌄");
-      make.setText((brand.isEmpty() ? "Выбрать марку" : brand) + "   ›");
-      model.setText((variant.isEmpty() ? "Выбрать модель" : variant) + "   ›");
+      type.setText(LABELS[kind]);
+      type.setCompoundDrawablesRelative(
+          new GarageIcon(GarageIcon.VEHICLES[kind], a.accent, a.ui.dp(26)),
+          null,
+          new GarageIcon(GarageIcon.Mark.DOWN, a.accent, a.ui.dp(19)),
+          null);
+      make.setText(brand.isEmpty() ? "Выбрать марку" : brand);
+      model.setText(variant.isEmpty() ? "Выбрать модель" : variant);
       badge.bind(brand);
     }
 
@@ -303,16 +308,22 @@ final class Catalog {
       Collections.sort(entries, String.CASE_INSENSITIVE_ORDER);
       LinearLayout l = new LinearLayout(a);
       l.setOrientation(LinearLayout.VERTICAL);
-      l.setBackgroundColor(a.panel);
+
       EditText query = new EditText(a);
       query.setHint(brands ? "Поиск марки" : "Поиск модели");
       query.setTextColor(a.ink);
       query.setHintTextColor(a.muted);
       query.setSingleLine();
-      query.setPadding(a.dp(18), a.dp(15), a.dp(18), a.dp(15));
+      a.ui.input(query);
+      query.setCompoundDrawablesRelative(
+          new GarageIcon(GarageIcon.Mark.SEARCH, a.accent, a.ui.dp(21)), null, null, null);
+      query.setCompoundDrawablePadding(a.ui.dp(10));
       l.addView(query);
       ListView list = new ListView(a);
       list.setDividerHeight(0);
+      list.setPadding(0, a.ui.dp(8), 0, a.ui.dp(8));
+      list.setClipToPadding(false);
+      list.setSelector(android.R.color.transparent);
       l.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
       List<String> found = new ArrayList<>(entries);
       ArrayAdapter<String> adapter =
@@ -322,13 +333,19 @@ final class Catalog {
               String item = getItem(i);
               LinearLayout line = new LinearLayout(a);
               line.setGravity(Gravity.CENTER_VERTICAL);
-              line.setPadding(a.dp(16), a.dp(7), a.dp(14), a.dp(7));
+              boolean selected = item.equals(brands ? brand : variant);
+              line.setSelected(selected);
+              line.setBackground(a.ui.touch(selected ? a.ui.selected : Color.TRANSPARENT, 0, 12));
+              line.setPadding(a.ui.dp(6), a.ui.dp(7), a.ui.dp(8), a.ui.dp(7));
               line.setMinimumHeight(a.dp(50));
               if (brands)
                 line.addView(new Badge(a, item), new LinearLayout.LayoutParams(a.dp(40), a.dp(40)));
-              TextView text = a.text(item, 17, a.ink);
+              TextView text = a.ui.label(a, item, 16, selected ? a.accent : a.ink, selected);
+              if (selected)
+                text.setCompoundDrawablesRelative(
+                    null, null, new GarageIcon(GarageIcon.Mark.CHECK, a.accent, a.ui.dp(22)), null);
               text.setPadding(a.dp(12), 0, 0, 0);
-              line.addView(text);
+              line.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
               return line;
             }
           };
@@ -336,20 +353,13 @@ final class Catalog {
       TextView custom = a.text("Ввести свой вариант", 15, a.accent);
       custom.setGravity(17);
       custom.setPadding(0, a.dp(16), 0, a.dp(16));
+      custom.setBackground(a.ui.touch(a.ui.selected, a.ui.stroke, 13));
+      custom.setMinHeight(a.ui.dp(48));
+      custom.setPadding(a.ui.dp(8), a.ui.dp(11), a.ui.dp(8), a.ui.dp(11));
+      custom.setMaxLines(2);
+      custom.setEllipsize(android.text.TextUtils.TruncateAt.END);
       l.addView(custom);
-      AlertDialog dlg =
-          new AlertDialog.Builder(a, android.R.style.Theme_Material_Dialog_Alert)
-              .setTitle(brands ? "Марка" : brand)
-              .setView(l)
-              .setNegativeButton("Назад", null)
-              .create();
-      dlg.show();
-      dlg.getWindow().setBackgroundDrawable(a.shape(a.panel, 18));
-      dlg.getWindow()
-          .setLayout(
-              (int) (a.getResources().getDisplayMetrics().widthPixels * .94),
-              (int) (a.getResources().getDisplayMetrics().heightPixels * .84));
-      dlg.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+      AlertDialog dlg = new GarageDialog(a).title(brands ? "Марка" : brand).picker(l).open();
       query.addTextChangedListener(
           new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int i, int j, int k) {}

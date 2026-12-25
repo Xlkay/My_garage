@@ -26,6 +26,7 @@ final class Manage {
         a.prefs.getBoolean("light", false) ? "Тёмная тема" : "Светлая тема",
         () -> {
           a.prefs.edit().putBoolean("light", !a.prefs.getBoolean("light", false)).apply();
+          GarageStyle.prepare(a);
           a.show();
         });
     a.label("Напоминания");
@@ -46,13 +47,13 @@ final class Manage {
     a.button(
         "Сохранить резервную копию",
         () ->
-            new AlertDialog.Builder(a)
-                .setTitle("Резервная копия")
-                .setMessage(
+            new GarageDialog(a)
+                .title("Резервная копия")
+                .message(
                     "ZIP содержит данные гаража, личные фото и документы без пароля. Выбери"
                         + " защищённое место для хранения.")
-                .setNegativeButton("Отмена", null)
-                .setPositiveButton(
+                .negative("Отмена", null)
+                .positive(
                     "Выбрать папку",
                     (d, w) ->
                         a.startActivityForResult(
@@ -69,11 +70,15 @@ final class Manage {
     a.button(
         "Обновить каталог   ·   " + catalog.version,
         () ->
-            new AlertDialog.Builder(a)
-                .setTitle("Марки и модели")
-                .setItems(
+            new GarageDialog(a)
+                .title("Марки и модели")
+                .items(
                     new String[] {
                       "Проверить обновления", "Выбрать файл JSON", "Источники и лицензии"
+                    },
+                    -1,
+                    new GarageIcon.Mark[] {
+                      GarageIcon.Mark.UPDATE, GarageIcon.Mark.FILE, GarageIcon.Mark.INFO
                     },
                     (d, i) -> {
                       if (i == 0) Catalog.update(a, null);
@@ -96,9 +101,9 @@ final class Manage {
     if (a.prefs.getBoolean(Deadlines.ENABLED, false))
       for (int i = 1; i < values.length; i++)
         if (values[i] == a.prefs.getInt(Deadlines.DAYS, 7)) chosen = i;
-    new AlertDialog.Builder(a)
-        .setTitle("Когда напоминать о документах")
-        .setSingleChoiceItems(
+    new GarageDialog(a)
+        .title("Когда напоминать о документах")
+        .items(
             new String[] {
               "Выключить",
               "В день окончания",
@@ -109,6 +114,7 @@ final class Manage {
               "За 30 дней"
             },
             chosen,
+            null,
             (d, i) -> {
               d.dismiss();
               if (i == 0) {
@@ -121,7 +127,6 @@ final class Manage {
               }
               a.show();
             })
-        .setNegativeButton("Назад", null)
         .show();
   }
 
@@ -151,20 +156,21 @@ final class Manage {
         a.notice("Сначала заверши поездку");
         return;
       }
-      new AlertDialog.Builder(a)
-          .setTitle("Заменить данные гаража?")
-          .setMessage(
+      new GarageDialog(a)
+          .title("Заменить данные гаража?")
+          .message(
               "Копия заменит текущие машины, историю, расходы и вложения. Старый JSON 3.5 не"
                   + " содержит самих фотографий. Сначала сохрани текущую копию.")
-          .setNegativeButton("Отмена", null)
-          .setPositiveButton("Восстановить", (d, i) -> archive(uri, true))
+          .negative("Отмена", null)
+          .dangerous()
+          .positive("Восстановить", (d, i) -> archive(uri, true))
           .show();
     }
   }
 
   private void archive(Uri uri, boolean restore) {
-    ProgressDialog progress =
-        ProgressDialog.show(a, null, restore ? "Проверяю копию…" : "Сохраняю архив…", true, false);
+    GarageDialog progress =
+        GarageDialog.progress(a, restore ? "Проверяю копию…" : "Сохраняю архив…");
     new Thread(
             () -> {
               try {
@@ -184,6 +190,7 @@ final class Manage {
                       progress.dismiss();
                       if (restore) {
                         ((TripApp) a.getApplication()).afterRestore();
+                        GarageStyle.prepare(a);
                         a.reload();
                         a.show();
                         Deadlines.check(a);
@@ -214,6 +221,8 @@ final class Manage {
 
   @SuppressWarnings("deprecation")
   static boolean sameSigner(PackageInfo local, PackageInfo apk) {
+    if (Build.VERSION.SDK_INT >= 28 && (local.signingInfo == null || apk.signingInfo == null))
+      return false;
     Signature[] a =
         Build.VERSION.SDK_INT >= 28 ? local.signingInfo.getApkContentsSigners() : local.signatures;
     Signature[] b =
@@ -226,13 +235,23 @@ final class Manage {
     return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
   }
 
+  static void checkUpdate(PackageInfo local, PackageInfo apk) {
+    if (apk == null || !local.packageName.equals(apk.packageName))
+      throw new IllegalArgumentException(
+          "APK для другой версии приложения. Проверь, выбрана ли сборка «Тест» или основная.");
+    if (version(apk) <= version(local))
+      throw new IllegalArgumentException("Выбери более новую версию My Garage");
+    if (!sameSigner(local, apk))
+      throw new IllegalArgumentException(
+          "Подпись APK отличается. Не удаляй установленное приложение.");
+  }
+
   @SuppressWarnings("deprecation")
   private void checkAndInstall(Uri input) {
     File dir = new File(a.getCacheDir(), "apk");
     dir.mkdirs();
     File file = new File(dir, "mygarage.apk");
-    ProgressDialog progress =
-        ProgressDialog.show(a, null, "Проверяю пакет и подпись…", true, false);
+    GarageDialog progress = GarageDialog.progress(a, "Проверяю пакет и подпись…");
     new Thread(
             () -> {
               try {
@@ -248,23 +267,17 @@ final class Manage {
                 PackageManager pm = a.getPackageManager();
                 PackageInfo local = pm.getPackageInfo(a.getPackageName(), flag);
                 PackageInfo apk = pm.getPackageArchiveInfo(file.getPath(), flag);
-                if (apk == null || !a.getPackageName().equals(apk.packageName))
-                  throw new IllegalArgumentException("Выбран файл другого приложения");
-                if (version(apk) <= version(local))
-                  throw new IllegalArgumentException("Выбери более новую версию My Garage");
-                if (!sameSigner(local, apk))
-                  throw new IllegalArgumentException(
-                      "Подпись APK отличается. Не удаляй установленное приложение.");
+                checkUpdate(local, apk);
                 a.runOnUiThread(
                     () -> {
                       if (a.isDestroyed()) return;
                       progress.dismiss();
-                      new AlertDialog.Builder(a)
-                          .setTitle("Обновить My Garage до " + apk.versionName + "?")
-                          .setMessage(
+                      new GarageDialog(a)
+                          .title("Обновить My Garage до " + apk.versionName + "?")
+                          .message(
                               "Подпись совпадает. Подтверди обновление в системном окне Android.")
-                          .setNegativeButton("Отмена", null)
-                          .setPositiveButton(
+                          .negative("Отмена", null)
+                          .positive(
                               "Обновить",
                               (d, i) -> {
                                 try {

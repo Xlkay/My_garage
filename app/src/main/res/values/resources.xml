@@ -1,10 +1,52 @@
 <resources>
-    <style name="TripTheme" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#57DFD2</item>
-        <item name="android:windowBackground">#080F1C</item>
-        <item name="android:statusBarColor">#080F1C</item>
-        <item name="android:navigationBarColor">#080F1C</item>
+    <style name="GarageDark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:colorAccent">#69B9FF</item>
+        <item name="android:colorControlActivated">#69B9FF</item>
+        <item name="android:colorBackground">#090F19</item>
+        <item name="android:windowBackground">#090F19</item>
+        <item name="android:statusBarColor">#090F19</item>
+        <item name="android:navigationBarColor">#090F19</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:alertDialogTheme">@style/GarageDialogDark</item>
+        <item name="android:dialogTheme">@style/GarageDialogDark</item>
+        <item name="android:datePickerDialogTheme">@style/GarageDialogDark</item>
+    </style>
+    <style name="GarageDialogDark" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorAccent">#69B9FF</item>
+        <item name="android:colorControlActivated">#69B9FF</item>
+        <item name="android:colorBackground">#111E30</item>
+        <item name="android:textColorPrimary">#F1F5F9</item>
+        <item name="android:textColorSecondary">#A8B9CF</item>
+        <item name="android:windowMinWidthMajor">0dp</item>
+        <item name="android:windowMinWidthMinor">0dp</item>
+    </style>
+    <style name="GarageLight" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:colorAccent">#185AC5</item>
+        <item name="android:colorControlActivated">#185AC5</item>
+        <item name="android:colorBackground">#EEF3F9</item>
+        <item name="android:windowBackground">#EEF3F9</item>
+        <item name="android:statusBarColor">#EEF3F9</item>
+        <item name="android:navigationBarColor">#EEF3F9</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:alertDialogTheme">@style/GarageDialogLight</item>
+        <item name="android:dialogTheme">@style/GarageDialogLight</item>
+        <item name="android:datePickerDialogTheme">@style/GarageDialogLight</item>
+    </style>
+    <style name="GarageDialogLight" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorAccent">#185AC5</item>
+        <item name="android:colorControlActivated">#185AC5</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="android:textColorPrimary">#14263E</item>
+        <item name="android:textColorSecondary">#52647B</item>
+        <item name="android:windowMinWidthMajor">0dp</item>
+        <item name="android:windowMinWidthMinor">0dp</item>
     </style>
 </resources>

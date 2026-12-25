@@ -2,6 +2,17 @@
 # Invoked from the repository root, on macOS or Linux with JDK 17.
 set -eu
 variant="${1:-debug}"
+target="${2:-preview}"
+case "$target" in
+    preview) package=com.mygarage.app.preview; channel=Update; flags=(-Ppreview) ;;
+    main) package=com.mygarage.app; channel=Main-Update; flags=(-PmainBuild) ;;
+    *) echo "Expected preview or main" >&2; exit 2 ;;
+esac
+version="$(sed -n 's/^garageVersion=//p' gradle.properties)"
+release="$(sed -n 's/^garageRelease=//p' gradle.properties)"
+serial="${PROJECT_BUILD_NUMBER:-0}"
+[[ "$release" =~ ^[1-9][0-9]*$ && "$serial" =~ ^[0-9]+$ && -n "$version" ]] || exit 2
+code=$((release * 100000 + 10#$serial))
 case "$variant" in
     release)
         : "${CM_KEYSTORE_PATH:?Configure android_signing my_garage in Codemagic}"
@@ -43,26 +54,37 @@ if [[ -z "${GARAGE_GRADLE:-}" ]]; then
     GARAGE_GRADLE="$tmp/gradle-8.9/bin/gradle"
 fi
 
-mkdir -p build-artifacts
-verify_and_copy() {
-    local input="$1" name="$2" package="$3"
-    local dest="build-artifacts/$name"
-    "$tools/apksigner" verify --print-certs "$input" > "$tmp/signature.txt"
-    "$tools/aapt2" dump badging "$input" > "$tmp/package.txt"
-    grep -F "package: name='$package' versionCode='40' versionName='4.0'" "$tmp/package.txt"
-    cp "$input" "$dest.apk"
-    {
-        grep 'SHA-256 digest:' "$tmp/signature.txt"
-        shasum -a 256 "$dest.apk"
-    } > "$dest.txt"
-}
-
+# Each workflow produces only the update for its specific installed application.
+out="build-artifacts/$target-$variant"
+mkdir -p "$out"
 if [[ "$variant" == release ]]; then
-    "$GARAGE_GRADLE" --stacktrace :app:assembleRelease
-    verify_and_copy app/build/outputs/apk/release/app-release.apk My-Garage-4.0-Signed com.mygarage.app
+    task=assembleRelease
 else
-    "$GARAGE_GRADLE" --stacktrace :app:assembleDebug
-    verify_and_copy app/build/outputs/apk/debug/app-debug.apk My-Garage-4.0 com.mygarage.app
-    "$GARAGE_GRADLE" --stacktrace -Ppreview :app:assembleDebug
-    verify_and_copy app/build/outputs/apk/debug/app-debug.apk My-Garage-4.0-Preview com.mygarage.app.preview
+    task=assembleDebug
 fi
+"$GARAGE_GRADLE" --stacktrace "${flags[@]}" ":app:$task"
+apk="app/build/outputs/apk/$variant/app-$variant.apk"
+"$tools/apksigner" verify --print-certs "$apk" > "$tmp/signature.txt"
+"$tools/aapt2" dump badging "$apk" > "$tmp/package.txt"
+grep -F "package: name='$package' versionCode='$code' versionName='$version'" "$tmp/package.txt"
+grep -F "application-label:'My Garage $version" "$tmp/package.txt"
+
+# Optionally pin the public certificate fingerprint in Codemagic to reject a changed signer.
+certificate="$(awk '/Signer #1 certificate SHA-256 digest:/ {print $NF; exit}' "$tmp/signature.txt")"
+test -n "$certificate"
+echo "Signer SHA-256 $certificate"
+if [[ "$target" == preview ]]; then
+    pin="${GARAGE_PREVIEW_CERT_SHA256:-}"
+else
+    pin="${GARAGE_MAIN_CERT_SHA256:-}"
+fi
+if [[ -n "$pin" ]]; then
+    expected="$(printf '%s' "$pin" | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')"
+    if [[ "$certificate" != "$expected" ]]; then
+        echo "Wrong signing certificate. Keep the installed app and build with its original key." >&2
+        exit 1
+    fi
+fi
+dest="$out/My-Garage-$version-$channel.apk"
+cp "$apk" "$dest"
+shasum -a 256 "$dest"

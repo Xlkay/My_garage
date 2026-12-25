@@ -1,18 +1,18 @@
 workflows:
   android-debug:
-    name: My Garage 4.0 APK
+    name: My Garage 4.1 Update
     max_build_duration: 35
     instance_type: mac_mini_m2
     environment:
       java: 17
     scripts:
-      - name: Build My Garage and the separate preview
-        script: bash ci/build.sh debug
+      - name: Update the existing My Garage Test installation
+        script: bash ci/build.sh debug preview
     artifacts:
-      - build-artifacts/*.apk
-      - build-artifacts/*.txt
-  android-signed:
-    name: My Garage 4.0 Signed APK
+      - build-artifacts/preview-debug/*.apk
+
+  android-preview-signed:
+    name: My Garage 4.1 Test (my_garage key)
     max_build_duration: 35
     instance_type: mac_mini_m2
     environment:
@@ -20,8 +20,21 @@ workflows:
       android_signing:
         - my_garage
     scripts:
-      - name: Build with the existing My Garage signing key
-        script: bash ci/build.sh release
+      - name: Update Test with the stored signing key
+        script: bash ci/build.sh release preview
     artifacts:
-      - build-artifacts/*.apk
-      - build-artifacts/*.txt
+      - build-artifacts/preview-release/*.apk
+
+  android-signed:
+    name: My Garage 4.1 Main (my_garage key)
+    max_build_duration: 35
+    instance_type: mac_mini_m2
+    environment:
+      java: 17
+      android_signing:
+        - my_garage
+    scripts:
+      - name: Update the original main installation with the stored key
+        script: bash ci/build.sh release main
+    artifacts:
+      - build-artifacts/main-release/*.apk

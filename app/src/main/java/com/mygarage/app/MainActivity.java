@@ -14,6 +14,7 @@ public class MainActivity extends Activity {
   JSONArray cars = new JSONArray();
   LinearLayout root;
   SharedPreferences prefs;
+  GarageStyle ui;
 
   final Manage manage = new Manage(this);
   private boolean loaded;
@@ -24,6 +25,7 @@ public class MainActivity extends Activity {
 
   @Override
   public void onCreate(Bundle b) {
+    GarageStyle.prepare(this);
     super.onCreate(b);
     prefs = GarageData.prefs(this);
     if (b != null) {
@@ -174,7 +176,7 @@ public class MainActivity extends Activity {
     c.setOrientation(LinearLayout.VERTICAL);
     c.setPadding(dp(16), dp(14), dp(16), dp(14));
     android.graphics.drawable.GradientDrawable cd = shape(panel, 18);
-    cd.setStroke(dp(1), prefs.getBoolean("light", false) ? 0xffd5dfeb : 0xff233c57);
+    cd.setStroke(dp(1), ui.stroke);
     c.setBackground(cd);
     TextView h = text(title, 16, ink);
     h.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -191,9 +193,9 @@ public class MainActivity extends Activity {
     TextView b = text(s, 15, accent);
     b.setGravity(17);
     b.setPadding(dp(12), dp(14), dp(12), dp(14));
-    android.graphics.drawable.GradientDrawable bd = shape(panel, 12);
-    bd.setStroke(dp(1), prefs.getBoolean("light", false) ? 0xffd5dfeb : 0xff28527a);
-    b.setBackground(bd);
+    b.setBackground(ui.touch(panel, ui.stroke, 13));
+    b.setMinHeight(ui.dp(48));
+    b.setFocusable(true);
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
     p.bottomMargin = dp(8);
     root.addView(b, p);
@@ -207,44 +209,27 @@ public class MainActivity extends Activity {
   void dialog(String title, String[] hints, Submit f) {
     LinearLayout l = new LinearLayout(this);
     l.setOrientation(LinearLayout.VERTICAL);
-    l.setPadding(dp(22), dp(22), dp(22), dp(18));
-    l.setBackground(shape(panel, 22));
-    TextView h = text(title, 24, ink);
-    h.setTypeface(null, android.graphics.Typeface.BOLD);
-    l.addView(h);
     EditText[] es = new EditText[hints.length];
     for (int i = 0; i < hints.length; i++) {
-      TextView caption = text(hints[i], 13, muted);
-      caption.setPadding(0, dp(16), 0, dp(6));
-      l.addView(caption);
+      ui.caption(l, hints[i]);
       EditText e = new EditText(this);
       es[i] = e;
-      e.setTextColor(ink);
-      e.setHintTextColor(muted);
-      e.setTextSize(16);
       e.setSingleLine(true);
-      e.setPadding(dp(14), dp(12), dp(14), dp(12));
-      e.setBackground(shape(bg, 12));
-      if (hints[i].contains("км") || hints[i].contains("грн") || hints[i].equals("Километры"))
-        e.setInputType(8194);
+      if (hints[i].contains("км")
+          || hints[i].contains("грн")
+          || hints[i].equals("Километры")
+          || hints[i].contains("%")) e.setInputType(8194);
+      ui.input(e);
       l.addView(e, new LinearLayout.LayoutParams(-1, -2));
     }
-    ScrollView scroll = new ScrollView(this);
-    scroll.addView(l);
-    Dialog d = new Dialog(this);
-    d.setContentView(scroll);
-    LinearLayout actions = new LinearLayout(this);
-    actions.setPadding(0, dp(22), 0, 0);
-    l.addView(actions);
-    TextView cancel = text("Отмена", 15, muted), ok = text("Сохранить", 15, bg);
-    for (TextView t : new TextView[] {cancel, ok}) {
-      t.setGravity(17);
-      t.setPadding(dp(8), dp(13), dp(8), dp(13));
-      actions.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-    }
-    ok.setBackground(shape(accent, 12));
-    ok.setTypeface(null, android.graphics.Typeface.BOLD);
-    cancel.setOnClickListener(v -> d.dismiss());
+    GarageDialog d =
+        new GarageDialog(this)
+            .title(title)
+            .content(l)
+            .negative("Отмена", null)
+            .positive("Сохранить", null)
+            .open();
+    Button ok = d.getButton(AlertDialog.BUTTON_POSITIVE);
     ok.setOnClickListener(
         v -> {
           try {
@@ -263,13 +248,6 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Проверьте данные", Toast.LENGTH_SHORT).show();
           }
         });
-    d.show();
-    if (d.getWindow() != null) {
-      d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-      d.getWindow().setLayout(getResources().getDisplayMetrics().widthPixels - dp(40), -2);
-      d.getWindow()
-          .setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-    }
   }
 
   double n(String s) {
@@ -315,21 +293,12 @@ public class MainActivity extends Activity {
     float height = getResources().getDisplayMetrics().heightPixels / density;
     uiScale = Math.min(width / 390f, (height - 64f) / 800f);
     uiScale = Math.max(.65f, uiScale);
-    if (prefs.getBoolean("light", false)) {
-      bg = 0xffeef3f9;
-      panel = 0xffffffff;
-      ink = 0xff17243a;
-      muted = 0xff52647b;
-      accent = 0xff2563eb;
-    } else {
-      bg = 0xff090f19;
-      panel = 0xff111e30;
-      ink = 0xfff1f5f9;
-      muted = 0xffa8b9cf;
-      accent = 0xff60a5fa;
-    }
-    getWindow().setStatusBarColor(bg);
-    getWindow().setNavigationBarColor(bg);
+    ui = new GarageStyle(this);
+    bg = ui.bg;
+    panel = ui.panel;
+    ink = ui.ink;
+    muted = ui.muted;
+    accent = ui.accent;
     LinearLayout shell = new LinearLayout(this);
     shell.setOrientation(LinearLayout.VERTICAL);
     shell.setBackgroundColor(bg);
@@ -379,7 +348,7 @@ public class MainActivity extends Activity {
         back.setTypeface(back.getTypeface(), android.graphics.Typeface.BOLD);
         back.setShadowLayer(dp(3), 0, 0, accent);
         android.graphics.drawable.GradientDrawable backBg = shape(panel, 12);
-        backBg.setStroke(dp(1), 0xff31577d);
+        backBg.setStroke(dp(1), ui.stroke);
         back.setBackground(backBg);
         hp.width = dp(100);
         hr.addView(back, hp);
@@ -417,9 +386,9 @@ public class MainActivity extends Activity {
       item.setGravity(17);
       item.setPadding(0, dp(3), 0, dp(3));
       item.addView(
-          new NavIcon(this, i, i == tab ? 0xff00baff : muted),
+          new NavIcon(this, i, i == tab ? ui.nav : muted),
           new LinearLayout.LayoutParams(dp(24), dp(24)));
-      TextView caption = text(shortNames[i], 10, i == tab ? 0xff00baff : muted);
+      TextView caption = text(shortNames[i], 10, i == tab ? ui.nav : muted);
       caption.setGravity(17);
       caption.setPadding(0, dp(5), 0, 0);
       if (i == 2) caption.setTranslationX(-dp(2));
@@ -436,15 +405,7 @@ public class MainActivity extends Activity {
     }
     shell.addView(nav);
     setContentView(shell);
-    if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) {
-      final int bars =
-          android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-              | android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
-      getWindow()
-          .getInsetsController()
-          .setSystemBarsAppearance(
-              GarageData.prefs(this).getBoolean("light", false) ? bars : 0, bars);
-    }
+    ui.bars(this);
     root.requestFocus();
     scroll.post(() -> scroll.scrollTo(0, 0));
     if (tab == 0) {
@@ -494,14 +455,12 @@ public class MainActivity extends Activity {
               .setOnClickListener(v -> records(selected, null, true));
         }
       } else label("Чтобы вести документы, добавьте автомобиль в гараж");
-      CalendarView calendar =
-          new CalendarView(
-              new android.view.ContextThemeWrapper(
-                  this,
-                  prefs.getBoolean("light", false)
-                      ? android.R.style.Theme_Material_Light
-                      : android.R.style.Theme_Material));
-      root.addView(calendar);
+      CalendarView calendar = new CalendarView(this);
+      calendar.setFirstDayOfWeek(java.util.Calendar.MONDAY);
+      calendar.setBackground(ui.surface(panel, ui.stroke, 18));
+      LinearLayout.LayoutParams calendarParams = new LinearLayout.LayoutParams(-1, -2);
+      calendarParams.bottomMargin = dp(12);
+      root.addView(calendar, calendarParams);
       final String[] date = {
         new java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault())
             .format(new java.util.Date())
@@ -601,8 +560,7 @@ public class MainActivity extends Activity {
     creatingProfile = fresh;
     LinearLayout l = new LinearLayout(this);
     l.setOrientation(LinearLayout.VERTICAL);
-    l.setPadding(dp(18), dp(12), dp(18), dp(12));
-    l.setBackgroundColor(panel);
+
     String[] keys =
         fresh
             ? new String[] {"name", "plate", "km"}
@@ -632,34 +590,12 @@ public class MainActivity extends Activity {
     };
     EditText[] fields = new EditText[keys.length];
     for (int i = 0; i < keys.length; i++) {
-      TextView fieldLabel = text(hints[i], 15, accent);
-      fieldLabel.setTypeface(fieldLabel.getTypeface(), android.graphics.Typeface.BOLD);
-      fieldLabel.setPadding(0, dp(12), 0, dp(7));
-      l.addView(fieldLabel);
+      ui.caption(l, hints[i]);
       EditText e = new EditText(this);
-      e.setTextColor(ink);
-      e.setHintTextColor(muted);
       e.setSingleLine(true);
       if (i == 2 || i == 5 || i >= 7) e.setInputType(8194);
-      try {
-        e.setTypeface(android.graphics.Typeface.createFromAsset(getAssets(), "Inter.ttf"));
-      } catch (Exception ignored) {
-        e.setTypeface(
-            android.graphics.Typeface.create(
-                "sans-serif-medium", android.graphics.Typeface.NORMAL));
-      }
-      e.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, dp(18));
+      ui.input(e);
       e.setText(c.isNull(keys[i]) ? "" : c.optString(keys[i]));
-      e.setPadding(dp(14), dp(12), dp(14), dp(12));
-      android.graphics.drawable.GradientDrawable normal = shape(bg, 12);
-      normal.setStroke(dp(1), 0xff31577d);
-      android.graphics.drawable.GradientDrawable focused = shape(bg, 12);
-      focused.setStroke(dp(2), accent);
-      android.graphics.drawable.StateListDrawable fieldBg =
-          new android.graphics.drawable.StateListDrawable();
-      fieldBg.addState(new int[] {android.R.attr.state_focused}, focused);
-      fieldBg.addState(new int[] {}, normal);
-      e.setBackground(fieldBg);
       fields[i] = e;
       l.addView(e, new LinearLayout.LayoutParams(-1, -2));
     }
@@ -674,16 +610,14 @@ public class MainActivity extends Activity {
       LinearLayout photoRow = new LinearLayout(this);
       photoRow.setGravity(16);
       photoRow.setPadding(dp(12), dp(14), dp(12), dp(14));
-      android.graphics.drawable.GradientDrawable photoBg = shape(bg, 14);
-      photoBg.setStroke(dp(1), 0xff31577d);
-      photoRow.setBackground(photoBg);
+      photoRow.setBackground(ui.touch(ui.field, ui.stroke, 14));
       LinearLayout.LayoutParams pr = new LinearLayout.LayoutParams(-1, -2);
       pr.topMargin = dp(10);
       l.addView(photoRow, pr);
       photoRow.addView(
           new NavIcon(this, i == 0 ? 15 : 16, accent),
           new LinearLayout.LayoutParams(dp(28), dp(28)));
-      TextView t = text(names[i] + (c.optString(pk[i]).isEmpty() ? "  +" : "  ✓"), 18, ink);
+      TextView t = text(names[i] + (c.optString(pk[i]).isEmpty() ? "" : "  ✓"), 16, ink);
       t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
       t.setPadding(dp(12), 0, dp(6), 0);
       photoRow.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
@@ -703,19 +637,13 @@ public class MainActivity extends Activity {
             startActivityForResult(intent, 91);
           });
     }
-    ScrollView sc = new ScrollView(this);
-    sc.addView(l);
     profileDialog =
-        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle(fresh ? "Добавить автомобиль" : "Редактировать профиль")
-            .setView(sc)
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Сохранить", null)
-            .create();
-    profileDialog.show();
-    profileDialog.getWindow().setBackgroundDrawable(shape(panel, 18));
-    profileDialog.getButton(-1).setTextColor(accent);
-    profileDialog.getButton(-2).setTextColor(accent);
+        new GarageDialog(this)
+            .title(fresh ? "Добавить автомобиль" : "Редактировать профиль")
+            .content(l)
+            .negative("Отмена", null)
+            .positive("Сохранить", null)
+            .open();
     profileDialog
         .getButton(-1)
         .setOnClickListener(
@@ -802,18 +730,20 @@ public class MainActivity extends Activity {
     row.setGravity(android.view.Gravity.CENTER_VERTICAL);
     row.setPadding(dp(12), dp(12), dp(12), dp(12));
     android.graphics.drawable.GradientDrawable d = shape(panel, 18);
-    d.setStroke(dp(c == activeCar() ? 2 : 1), c == activeCar() ? 0xff62b6ff : 0xff233c57);
+    d.setStroke(dp(c == activeCar() ? 2 : 1), c == activeCar() ? accent : ui.stroke);
     android.widget.FrameLayout cardFrame = new android.widget.FrameLayout(this);
     cardFrame.setBackground(d);
-    LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, dp(128));
+    LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+    cardFrame.setMinimumHeight(dp(128));
+    row.setMinimumHeight(dp(128));
     rp.bottomMargin = dp(12);
     root.addView(cardFrame, rp);
     android.widget.FrameLayout.LayoutParams body =
-        new android.widget.FrameLayout.LayoutParams(-1, -1);
+        new android.widget.FrameLayout.LayoutParams(-1, -2);
     cardFrame.addView(row, body);
     ImageView image = new ImageView(this);
     image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-    image.setBackground(shape(0xff192b40, 12));
+    image.setBackground(shape(ui.selected, 12));
     String uri = c.optString("photo");
     if (!uri.isEmpty())
       try {
@@ -826,7 +756,7 @@ public class MainActivity extends Activity {
     if (image.getDrawable() == null) {
       android.widget.FrameLayout placeholder = new android.widget.FrameLayout(this);
       row.removeView(image);
-      placeholder.setBackground(shape(0xff192b40, 12));
+      placeholder.setBackground(shape(ui.selected, 12));
       row.addView(placeholder, ip);
       placeholder.addView(
           new Catalog.Badge(this, Catalog.key(c)), new FrameLayout.LayoutParams(-1, -1, 17));
@@ -865,6 +795,19 @@ public class MainActivity extends Activity {
     TextView mileage = text(fmt(c.optDouble("km")) + " км", 15, accent);
     mileage.setPadding(dp(5), 0, 0, 0);
     kmRow.addView(mileage);
+    if (incomplete(c)) {
+      LinearLayout warning = new LinearLayout(this);
+      warning.setGravity(Gravity.CENTER_VERTICAL);
+      warning.setPadding(0, dp(5), 0, 0);
+      warning.addView(new NavIcon(this, 11, ui.red), new LinearLayout.LayoutParams(dp(16), dp(16)));
+      TextView label = text("Дополните профиль", 12, ui.red);
+      label.setPadding(dp(4), 0, 0, 0);
+      label.setTypeface(
+          android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+      label.setMaxLines(2);
+      warning.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
+      info.addView(warning);
+    }
     LinearLayout actions = new LinearLayout(this);
     actions.setOrientation(LinearLayout.VERTICAL);
     actions.setGravity(17);
@@ -896,7 +839,7 @@ public class MainActivity extends Activity {
     pencil.setVisibility(android.view.View.INVISIBLE);
     pencil.setOnClickListener(v -> editVehicle(c));
     cardFrame.setOnClickListener(v -> selectCar(index));
-    NavIcon trash = new NavIcon(this, 14, 0xffff5252);
+    NavIcon trash = new NavIcon(this, 14, ui.red);
     trash.setContentDescription("Удалить автомобиль");
     trash.setVisibility(android.view.View.GONE);
     actions.addView(trash, 0, new LinearLayout.LayoutParams(dp(32), dp(32)));
@@ -1084,7 +1027,7 @@ public class MainActivity extends Activity {
       serviceCard.setOrientation(LinearLayout.VERTICAL);
       serviceCard.setPadding(dp(14), dp(12), dp(14), dp(12));
       android.graphics.drawable.GradientDrawable serviceBg = shape(panel, 18);
-      serviceBg.setStroke(dp(1), 0xff233c57);
+      serviceBg.setStroke(dp(1), ui.stroke);
       serviceCard.setBackground(serviceBg);
       LinearLayout.LayoutParams serviceLp = new LinearLayout.LayoutParams(-1, -2);
       serviceLp.bottomMargin = dp(12);
@@ -1115,16 +1058,15 @@ public class MainActivity extends Activity {
       bar.setProgress(Math.round(ratio * 1000));
       bar.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LTR);
       bar.setProgressTintList(android.content.res.ColorStateList.valueOf(color));
-      bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff29394b));
+      bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(ui.stroke));
       serviceCard.addView(bar, new LinearLayout.LayoutParams(-1, dp(16)));
       serviceCard.addView(text(Math.round(ratio * 100) + "% ресурса использовано", 12, muted));
       boolean serviced = GarageData.locked(c, p);
-      TextView done =
-          text(serviced ? "✓ Обслужено" : "Обслужить", 16, serviced ? 0xff35d76a : accent);
+      TextView done = text(serviced ? "✓ Обслужено" : "Обслужить", 16, serviced ? ui.good : accent);
       done.setGravity(17);
       done.setPadding(dp(8), dp(12), dp(8), dp(12));
       android.graphics.drawable.GradientDrawable doneBg = shape(bg, 12);
-      doneBg.setStroke(dp(1), serviced ? 0xff35d76a : 0xff31577d);
+      doneBg.setStroke(dp(1), serviced ? ui.good : ui.stroke);
       done.setBackground(doneBg);
       serviceCard.addView(done, new LinearLayout.LayoutParams(-1, -2));
       done.setClickable(!serviced);
@@ -1165,7 +1107,7 @@ public class MainActivity extends Activity {
   }
 
   int resourceColor(float f) {
-    int[] colors = {0xff35d76a, 0xffeacb38, 0xffff4545};
+    int[] colors = {ui.good, ui.light ? 0xff896600 : 0xffeacb38, ui.red};
     float x = Math.max(0, Math.min(1, f)) * 2;
     int i = Math.min(1, (int) x);
     float t = x - i;
@@ -1188,14 +1130,15 @@ public class MainActivity extends Activity {
       notice("Сначала завершите поездку");
       return;
     }
-    new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-        .setTitle("Удалить автопрофиль?")
-        .setMessage(
+    new GarageDialog(this)
+        .title("Удалить автопрофиль?")
+        .message(
             "Удалить автомобиль «"
                 + c.optString("name")
                 + "» вместе с документами, фото и историей ТО? Это действие нельзя отменить.")
-        .setNegativeButton("Отмена", null)
-        .setPositiveButton(
+        .negative("Отмена", null)
+        .dangerous()
+        .positive(
             "Удалить",
             (d, w) -> {
               JSONObject active = activeCar();
@@ -1361,7 +1304,7 @@ public class MainActivity extends Activity {
     LinearLayout layout = new LinearLayout(this);
     layout.setOrientation(LinearLayout.VERTICAL);
     layout.setBackground(shape(panel, 18));
-    layout.setPadding(dp(16), dp(12), dp(16), dp(12));
+    layout.setPadding(0, 0, 0, dp(4));
     PhotoEditor editor = new PhotoEditor(bitmap);
     layout.addView(editor, new LinearLayout.LayoutParams(-1, dp(260)));
     layout.addView(text("Перемещайте фото и масштабируйте двумя пальцами", 13, ink));
@@ -1407,20 +1350,13 @@ public class MainActivity extends Activity {
     layout.addView(rotate);
     zoom.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
     zoom.setThumbTintList(android.content.res.ColorStateList.valueOf(accent));
-    TextView title = text("Настроить фотографию", 20, ink);
-    title.setPadding(dp(16), dp(16), dp(16), dp(8));
-    title.setBackgroundColor(panel);
-    AlertDialog dialog =
-        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setCustomTitle(title)
-            .setView(layout)
-            .setNeutralButton("Целиком", (d, w) -> storePhoto(editor.bitmap, target))
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Сохранить", (d, w) -> storePhoto(editor.render(), target))
-            .create();
-    dialog.show();
-    dialog.getWindow().setBackgroundDrawable(shape(panel, 18));
-    for (int which : new int[] {-1, -2, -3}) dialog.getButton(which).setTextColor(accent);
+    new GarageDialog(this)
+        .title("Настроить фотографию")
+        .content(layout)
+        .neutral("Целиком", (d, w) -> storePhoto(editor.bitmap, target))
+        .negative("Отмена", null)
+        .positive("Сохранить", (d, w) -> storePhoto(editor.render(), target))
+        .show();
   }
 
   void storePhoto(android.graphics.Bitmap bitmap, String target) {
@@ -1478,7 +1414,7 @@ public class MainActivity extends Activity {
     }
 
     void drawPhoto(android.graphics.Canvas c, float w, float h) {
-      c.drawColor(0xff101f32);
+      c.drawColor(ui.field);
       float scale = Math.min(w / bitmap.getWidth(), h / bitmap.getHeight()) * zoom;
       float bw = bitmap.getWidth() * scale, bh = bitmap.getHeight() * scale;
       float x = (w - bw) / 2 + dx * w / getWidth(), y = (h - bh) / 2 + dy * h / getHeight();
@@ -1544,7 +1480,7 @@ public class MainActivity extends Activity {
     android.graphics.drawable.GradientDrawable d =
         new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            new int[] {0xff111e30, 0xff101a29});
+            new int[] {panel, ui.field});
     d.setCornerRadius(dp(14));
     d.setStroke(dp(1), color);
     l.setBackground(d);
@@ -1640,7 +1576,7 @@ public class MainActivity extends Activity {
           && e.optString("date").substring(3, 10).equals(current))
         month += e.optDouble("amount", 0);
     }
-    int green = 0xff53d86a, orange = 0xffffa04d;
+    int green = ui.good, orange = ui.warning;
     TextView subtitle = text("Твой автопарк под контролем", 13, muted);
     subtitle.setPadding(dp(4), 0, 0, dp(13));
     root.addView(subtitle);
@@ -1655,7 +1591,7 @@ public class MainActivity extends Activity {
         dp(14), dp(23), 1, android.util.TypedValue.COMPLEX_UNIT_PX);
     TextView placeholder = text("Фото авто", 14, muted);
     placeholder.setGravity(17);
-    placeholder.setBackground(shape(0xff192b40, 12));
+    placeholder.setBackground(shape(ui.selected, 12));
     android.widget.FrameLayout.LayoutParams pp =
         new android.widget.FrameLayout.LayoutParams(
             dp(136), dp(102), android.view.Gravity.RIGHT | android.view.Gravity.TOP);
@@ -1795,7 +1731,7 @@ public class MainActivity extends Activity {
   android.widget.FrameLayout designCard(int h) {
     android.widget.FrameLayout f = new android.widget.FrameLayout(this);
     android.graphics.drawable.GradientDrawable d = shape(panel, 18);
-    d.setStroke(dp(1), 0xff233c57);
+    d.setStroke(dp(1), ui.stroke);
     f.setBackground(d);
     f.setElevation(dp(3));
     if (Build.VERSION.SDK_INT >= 28) f.setOutlineAmbientShadowColor(0xff269dff);
@@ -1843,7 +1779,7 @@ public class MainActivity extends Activity {
   void designMetric(LinearLayout row, String title, String value, String unit) {
     android.widget.FrameLayout f = new android.widget.FrameLayout(this);
     android.graphics.drawable.GradientDrawable d = shape(panel, 18);
-    d.setStroke(dp(1), 0xff233c57);
+    d.setStroke(dp(1), ui.stroke);
     f.setBackground(d);
     LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1);
     if (row.getChildCount() > 0) p.leftMargin = dp(10);
@@ -1874,9 +1810,9 @@ public class MainActivity extends Activity {
     android.graphics.drawable.GradientDrawable d =
         new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            new int[] {0xff111e30, 0xff101a29});
+            new int[] {panel, ui.field});
     d.setCornerRadius(dp(15));
-    d.setStroke(dp(1), 0xff20517d);
+    d.setStroke(dp(1), ui.stroke);
     l.setBackground(d);
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
     if (parent.getChildCount() > 0) lp.leftMargin = dp(7);
@@ -1913,7 +1849,7 @@ public class MainActivity extends Activity {
       float w = getWidth(), h = getHeight(), r = Math.min(w, h) / 2 - dp(5);
       p.setStyle(android.graphics.Paint.Style.STROKE);
       p.setStrokeWidth(dp(5));
-      p.setColor(0xff334155);
+      p.setColor(ui.stroke);
       c.drawCircle(w / 2, h / 2, r, p);
       p.setColor(color);
       p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
@@ -1998,7 +1934,7 @@ public class MainActivity extends Activity {
       c.scale(getWidth() / 32f, getHeight() / 32f);
       p.setColor(color);
       if (!prefs.getBoolean("light", false))
-        p.setShadowLayer(color == 0xff00baff ? 5f : 2f, 0, 0, 0xff269dff);
+        p.setShadowLayer(color == ui.nav ? 5f : 2f, 0, 0, 0xff269dff);
       p.setStrokeWidth(2.7f);
       p.setStyle(android.graphics.Paint.Style.STROKE);
       p.setStrokeCap(android.graphics.Paint.Cap.ROUND);

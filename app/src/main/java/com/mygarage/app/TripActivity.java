@@ -21,14 +21,7 @@ import android.widget.*;
 import java.util.ArrayList;
 
 public final class TripActivity extends Activity {
-  static final int BG = 0xff080f1c,
-      CARD = 0xff101e31,
-      EDGE = 0xff223349,
-      TEXT = 0xfff2f7ff,
-      DIM = 0xffa1b3c9,
-      MINT = 0xff57dfd2,
-      BLUE = 0xff81baff,
-      GOLD = 0xffffca7b;
+  private GarageStyle ui;
   static final int W = -1, H = -2;
   private TripApp app;
   private boolean demo;
@@ -116,7 +109,7 @@ public final class TripActivity extends Activity {
 
   private TextView button(String text, int fill, int color, Runnable job) {
     TextView v = label(text, 15, color, true);
-    v.setBackground(box(fill, 0, 15));
+    v.setBackground(ui.touch(fill, 0, 14));
     pad(v, 12, 12);
     v.setMinHeight(dp(49));
     v.setGravity(Gravity.CENTER);
@@ -136,13 +129,13 @@ public final class TripActivity extends Activity {
 
   private LinearLayout panel() {
     LinearLayout l = group(true);
-    l.setBackground(box(CARD, EDGE, 21));
+    l.setBackground(box(ui.panel, ui.stroke, 21));
     pad(l, 17, 16);
     return l;
   }
 
   private TextView number(int size) {
-    TextView t = label("—", size, TEXT, true);
+    TextView t = label("—", size, ui.ink, true);
     t.setMaxLines(1);
     t.setAutoSizeTextTypeUniformWithConfiguration(16, size, 1, TypedValue.COMPLEX_UNIT_SP);
     t.setMinHeight(dp(size + 4));
@@ -152,13 +145,15 @@ public final class TripActivity extends Activity {
 
   @Override
   protected void onCreate(Bundle state) {
+    GarageStyle.prepare(this);
     super.onCreate(state);
+    ui = new GarageStyle(this);
     app = (TripApp) getApplication();
     app.selectActive();
     demo = state != null && state.getBoolean("demo");
     progress = state != null ? state.getInt("progress", 100) : 100;
     ScrollView scroll = new ScrollView(this);
-    scroll.setBackgroundColor(BG);
+    scroll.setBackgroundColor(ui.bg);
     scroll.setFillViewport(true);
     scroll.setVerticalScrollBarEnabled(false);
     scroll.setOnApplyWindowInsetsListener(
@@ -183,41 +178,42 @@ public final class TripActivity extends Activity {
     scroll.addView(root, frame);
     LinearLayout top = group(false);
     ImageView logo = new ImageView(this);
-    logo.setImageResource(R.drawable.garage);
+    logo.setImageResource(R.drawable.garage_icon);
     logo.setClipToOutline(true);
-    logo.setBackground(box(CARD, 0, 12));
+    logo.setBackground(box(ui.panel, 0, 12));
     put(top, logo, 40, 40, 0, 0, 0);
-    flex(top, label("My Garage", 23, TEXT, true), 10);
-    badge = label("‹  НАЗАД", 11, MINT, true);
+    flex(top, label("My Garage", 23, ui.ink, true), 10);
+    badge = label("←  Назад", 15, ui.accent, true);
     badge.setOnClickListener(v -> finish());
-    badge.setLetterSpacing(.10f);
-    badge.setBackground(box(0xff102e38, 0xff1d4e57, 20));
+    badge.setMinHeight(dp(44));
+    badge.setGravity(Gravity.CENTER);
+    badge.setBackground(ui.touch(ui.panel, ui.stroke, 13));
     pad(badge, 12, 7);
     put(top, badge, H, H, 0, 0, 0);
     add(root, top, 0);
 
-    if (!app.vehicleName.isEmpty()) add(root, label(app.vehicleName, 17, MINT, true), 13);
+    if (!app.vehicleName.isEmpty()) add(root, label(app.vehicleName, 17, ui.accent, true), 13);
     LinearLayout tabs = group(false);
-    tabs.setBackground(box(0xff101c2b, EDGE, 17));
+    tabs.setBackground(box(ui.panel, ui.stroke, 17));
     pad(tabs, 4, 4);
-    tabTrip = button("Поездка", 0, TEXT, () -> select(false));
-    tabDemo = button("Демо", 0, TEXT, () -> select(true));
+    tabTrip = button("Поездка", 0, ui.ink, () -> select(false));
+    tabDemo = button("Демо", 0, ui.ink, () -> select(true));
     flex(tabs, tabTrip, 0);
     flex(tabs, tabDemo, 4);
     add(root, tabs, 19);
-    mode = label("", 12, DIM, true);
+    mode = label("", 12, ui.muted, true);
     mode.setLetterSpacing(.055f);
     add(root, mode, 20);
 
     LinearLayout hero = panel();
     GradientDrawable heroBg =
         new GradientDrawable(
-            GradientDrawable.Orientation.TL_BR, new int[] {0xff133345, 0xff102334, 0xff101e31});
-    heroBg.setStroke(dp(1), 0xff295064);
+            GradientDrawable.Orientation.TL_BR, new int[] {ui.selected, ui.panel, ui.panel});
+    heroBg.setStroke(dp(1), ui.stroke);
     heroBg.setCornerRadius(dp(23));
     hero.setBackground(heroBg);
     LinearLayout summary = group(false), main = group(true);
-    add(main, label("Пробег за поездку", 15, 0xffc4dbe8, true), 0);
+    add(main, label("Пробег за поездку", 15, ui.ink, true), 0);
     LinearLayout distance = group(false);
     distance.setGravity(Gravity.BOTTOM);
     km = number(46);
@@ -225,7 +221,7 @@ public final class TripActivity extends Activity {
     km.setMaxWidth(
         dp(Math.max(102, Math.min(310, screen - 124 - Math.max(74, Math.min(129, screen - 282))))));
     put(distance, km, H, H, 0, 0, 0);
-    TextView unit = label("км", 19, MINT, true);
+    TextView unit = label("км", 19, ui.accent, true);
     unit.setPadding(0, 0, 0, dp(5));
     put(distance, unit, H, H, 0, 7, 0);
     add(main, distance, 7);
@@ -234,7 +230,7 @@ public final class TripActivity extends Activity {
         Math.min(129, Math.max(74, getResources().getConfiguration().screenWidthDp - 282));
     put(
         summary,
-        new ClusterArt(this, ClusterArt.ROAD, MINT),
+        new ClusterArt(this, ClusterArt.ROAD, ui.accent),
         artWidth,
         (int) (artWidth * .73f),
         0,
@@ -242,26 +238,26 @@ public final class TripActivity extends Activity {
         0);
     add(hero, summary, 0);
     View divider = new View(this);
-    divider.setBackgroundColor(0xff2b4458);
+    divider.setBackgroundColor(ui.stroke);
     put(hero, divider, W, 1, 15, 0, 0);
     LinearLayout sub = group(false);
-    put(sub, new ClusterArt(this, ClusterArt.CLOCK, MINT), 17, 17, 0, 0, 0);
-    time = label("", 14, TEXT, true);
+    put(sub, new ClusterArt(this, ClusterArt.CLOCK, ui.accent), 17, 17, 0, 0, 0);
+    time = label("", 14, ui.ink, true);
     put(sub, time, H, H, 0, 7, 0);
-    odo = label("", 13, 0xffbad0df, false);
+    odo = label("", 13, ui.muted, false);
     odo.setGravity(Gravity.END);
     flex(sub, odo, 10);
     add(hero, sub, 13);
     add(root, hero, 9);
     LinearLayout metrics = group(false);
-    speed = instrument(metrics, ClusterArt.SPEED, BLUE, "Средняя скорость", "км/ч", 0);
-    burn = instrument(metrics, ClusterArt.PUMP, GOLD, "Средний расход", "л/100 км", 10);
+    speed = instrument(metrics, ClusterArt.SPEED, ui.accent, "Средняя скорость", "км/ч", 0);
+    burn = instrument(metrics, ClusterArt.PUMP, ui.warning, "Средний расход", "л/100 км", 10);
     add(root, metrics, 11);
-    fuelHint = label("", 13, DIM, false);
+    fuelHint = label("", 13, ui.muted, false);
     add(root, fuelHint, 11);
 
     preview = panel();
-    sliderTitle = label("", 16, TEXT, true);
+    sliderTitle = label("", 16, ui.ink, true);
     add(preview, sliderTitle, 0);
     slider = new SeekBar(this);
     slider.setContentDescription("Прогресс демонстрационной поездки");
@@ -287,37 +283,37 @@ public final class TripActivity extends Activity {
         label(
             "Передвинь ползунок. На учебной поездке бак 50 л, а уровень топлива падает с 82 до"
                 + " 73%.",
-            14, DIM, false),
+            14, ui.muted, false),
         0);
     add(
         preview,
-        button("Посмотреть экран Android Auto", 0xff203858, MINT, this::showCarPreview),
+        button("Посмотреть экран Android Auto", ui.selected, ui.accent, this::showCarPreview),
         15);
     add(root, preview, 18);
 
     live = group(true);
     LinearLayout connect = panel();
-    status = label("", 16, TEXT, true);
+    status = label("", 16, ui.ink, true);
     add(connect, status, 0);
-    details = label("", 14, DIM, false);
+    details = label("", 14, ui.muted, false);
     add(connect, details, 7);
-    add(connect, button("Данные автомобиля", 0xff203858, BLUE, this::settings), 13);
+    add(connect, button("Данные автомобиля", ui.selected, ui.accent, this::settings), 13);
     add(live, connect, 0);
-    gpsButton = button("", MINT, BG, this::toggleGPS);
+    gpsButton = button("", ui.button, android.graphics.Color.WHITE, this::toggleGPS);
     add(live, gpsButton, 12);
     obdButton =
         button(
             "",
-            0xff203858,
-            BLUE,
+            ui.selected,
+            ui.accent,
             () -> {
               if (app.obd) app.obdStatus = "";
               ObdService.toggle(this);
             });
     add(live, obdButton, 10);
-    obdText = label("", 13, DIM, false);
+    obdText = label("", 13, ui.muted, false);
     add(live, obdText, 7);
-    clear = button("Очистить результат", 0, DIM, this::forget);
+    clear = button("Очистить результат", 0, ui.muted, this::forget);
     add(live, clear, 6);
     add(
         live,
@@ -325,11 +321,12 @@ public final class TripActivity extends Activity {
             "GPS считает путь и скорость. Координаты не сохраняются. Настраивай приложение на"
                 + " стоянке.",
             13,
-            DIM,
+            ui.muted,
             false),
         10);
     add(root, live, 17);
     setContentView(scroll);
+    ui.bars(this);
     select(demo);
   }
 
@@ -344,7 +341,7 @@ public final class TripActivity extends Activity {
     add(p, head, 0);
     TextView value = number(32);
     add(p, value, 11);
-    TextView cap = label(title, 13, DIM, false);
+    TextView cap = label(title, 13, ui.muted, false);
     cap.setAutoSizeTextTypeUniformWithConfiguration(11, 14, 1, TypedValue.COMPLEX_UNIT_SP);
     cap.setMaxLines(1);
     cap.setMinHeight(dp(20));
@@ -359,8 +356,8 @@ public final class TripActivity extends Activity {
     live.setVisibility(demo ? View.GONE : View.VISIBLE);
     for (TextView t : new TextView[] {tabTrip, tabDemo}) {
       boolean current = (t == tabDemo) == demo;
-      t.setBackground(box(current ? 0xff233852 : 0, 0, 13));
-      t.setTextColor(current ? TEXT : DIM);
+      t.setBackground(box(current ? ui.selected : 0, 0, 13));
+      t.setTextColor(current ? ui.ink : ui.muted);
       t.setSelected(current);
     }
     refresh();
@@ -368,7 +365,7 @@ public final class TripActivity extends Activity {
 
   void refresh() {
     Trip.Reading r = demo ? Trip.demo(progress) : app.read();
-    mode.setTextColor(demo ? GOLD : app.active() ? MINT : DIM);
+    mode.setTextColor(demo ? ui.warning : app.active() ? ui.accent : ui.muted);
     mode.setText(
         demo
             ? "ДЕМО  /  УЧЕБНЫЕ ДАННЫЕ"
@@ -410,51 +407,50 @@ public final class TripActivity extends Activity {
     // Present the actual Android Auto pane contents without needing a car host.
     var pane = TripCarService.Dashboard.readings(Trip.demo(progress)).build();
     LinearLayout preview = group(true);
-    pad(preview, 21, 14);
-    add(preview, label("ДЕМО  /  ANDROID AUTO", 12, GOLD, true), 0);
+
     LinearLayout rows = panel();
     int n = 0;
     for (var row : pane.getRows()) {
       if (n++ > 0) {
         View divider = new View(this);
-        divider.setBackgroundColor(EDGE);
+        divider.setBackgroundColor(ui.stroke);
         put(rows, divider, W, 1, 14, 0, 0);
       }
-      add(rows, label(row.getTitle().toString(), 14, DIM, false), n == 1 ? 0 : 14);
-      add(rows, label(row.getTexts().get(0).toString(), 18, TEXT, true), 6);
+      add(rows, label(row.getTitle().toString(), 14, ui.muted, false), n == 1 ? 0 : 14);
+      add(rows, label(row.getTexts().get(0).toString(), 18, ui.ink, true), 6);
     }
-    add(preview, rows, 14);
+    rows.setBackground(ui.surface(ui.field, ui.stroke, 16));
+    add(preview, rows, 0);
     add(
         preview,
         label(
             "Так будут выглядеть данные поездки. Оформление экрана зависит от магнитолы.",
             14,
-            DIM,
+            ui.muted,
             false),
         14);
-    ScrollView sc = new ScrollView(this);
-    sc.addView(preview);
-    AlertDialog dialog =
-        new AlertDialog.Builder(this).setView(sc).setPositiveButton("Закрыть", null).create();
-    dialog.show();
-    dialog.getWindow().setBackgroundDrawable(box(BG, EDGE, 20));
+    new GarageDialog(this)
+        .title("Android Auto · Демо")
+        .content(preview)
+        .positive("Закрыть", null)
+        .show();
   }
 
   private void settings() {
     LinearLayout content = group(true);
-    pad(content, 22, 10);
+
     add(
         content,
         label(
             "Android Auto передаёт только доступные датчики. Разреши доступ к пробегу, скорости и"
                 + " уровню топлива.",
             14,
-            TEXT,
+            ui.ink,
             false),
         0);
     CheckBox automatic = new CheckBox(this);
     automatic.setText("Переносить одометр в карточку после поездки");
-    automatic.setTextColor(TEXT);
+    automatic.setTextColor(ui.ink);
     automatic.setChecked(app.sync());
     automatic.setEnabled(!app.vehicleId.isEmpty());
     add(content, automatic, 12);
@@ -464,12 +460,13 @@ public final class TripActivity extends Activity {
             "Только для выбранной машины. Проверь профиль до подключения. Уменьшение и скачки более"
                 + " 3 000 км блокируются.",
             13,
-            DIM,
+            ui.muted,
             false),
         3);
-    add(content, label("Объём бака, л", 14, MINT, true), 18);
+    add(content, label("Объём бака, л", 14, ui.accent, true), 18);
     EditText input = new EditText(this);
     input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+    ui.input(input);
     input.setHint("Например, 50");
     input.setSingleLine(true);
     if (Double.isFinite(app.capacity())) input.setText(Double.toString(app.capacity()));
@@ -481,7 +478,7 @@ public final class TripActivity extends Activity {
                 + " нужны объём бака, путь от 30 км и падение уровня минимум на 5 процентных"
                 + " пунктов. Реальный расход может отличаться.",
             13,
-            DIM,
+            ui.muted,
             false),
         8);
     add(
@@ -490,20 +487,17 @@ public final class TripActivity extends Activity {
             "Экран машины проверяется через тестовый канал Google Play или эмулятор Android Auto."
                 + " Установка APK на телефон сама по себе его не включает.",
             13,
-            DIM,
+            ui.muted,
             false),
         12);
-    ScrollView sc = new ScrollView(this);
-    sc.addView(content);
     AlertDialog d =
-        new AlertDialog.Builder(this)
-            .setTitle("Данные автомобиля")
-            .setView(sc)
-            .setNegativeButton("Назад", null)
-            .setPositiveButton("Сохранить", null)
-            .setNeutralButton("Доступ", null)
-            .create();
-    d.show();
+        new GarageDialog(this)
+            .title("Данные автомобиля")
+            .content(content)
+            .negative("Назад", null)
+            .positive("Сохранить", null)
+            .neutral("Доступ", null)
+            .open();
     d.getButton(AlertDialog.BUTTON_POSITIVE)
         .setOnClickListener(
             v -> {
@@ -574,10 +568,11 @@ public final class TripActivity extends Activity {
     }
     LocationManager m = getSystemService(LocationManager.class);
     if (m == null || !m.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-      new AlertDialog.Builder(this)
-          .setMessage("Включи GPS и снова начни поездку.")
-          .setNegativeButton("Закрыть", null)
-          .setPositiveButton(
+      new GarageDialog(this)
+          .title("Местоположение")
+          .message("Включи GPS и снова начни поездку.")
+          .negative("Закрыть", null)
+          .positive(
               "Настройки",
               (dialog, v) -> startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)))
           .show();
@@ -613,10 +608,12 @@ public final class TripActivity extends Activity {
   }
 
   private void forget() {
-    new AlertDialog.Builder(this)
-        .setMessage("Удалить итог последней поездки?")
-        .setNegativeButton("Отмена", null)
-        .setPositiveButton(
+    new GarageDialog(this)
+        .title("Очистить результат?")
+        .message("Удалить итог последней поездки?")
+        .negative("Отмена", null)
+        .dangerous()
+        .positive(
             "Удалить",
             (d, i) -> {
               app.forget();

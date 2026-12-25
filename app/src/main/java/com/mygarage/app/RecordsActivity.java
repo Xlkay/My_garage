@@ -30,6 +30,7 @@ public final class RecordsActivity extends Activity {
   private int bg, card, ink, dim, blue, border;
   private static final int ADD = 240, EXPORT = 241;
   private static final int MAX = 6;
+  private GarageStyle ui;
 
   private int dp(int v) {
     return Math.round(getResources().getDisplayMetrics().density * v);
@@ -41,6 +42,7 @@ public final class RecordsActivity extends Activity {
 
   @Override
   public void onCreate(Bundle saved) {
+    GarageStyle.prepare(this);
     super.onCreate(saved);
     carId = getIntent().getStringExtra("car");
     partId = getIntent().getStringExtra("part");
@@ -52,13 +54,13 @@ public final class RecordsActivity extends Activity {
       entryId = saved.getString("entry", "");
       exportId = saved.getString("file", "");
     }
-    boolean light = GarageData.prefs(this).getBoolean("light", false);
-    bg = light ? 0xffeef3f9 : 0xff090f19;
-    card = light ? Color.WHITE : 0xff111e30;
-    ink = light ? 0xff17243a : 0xfff1f5f9;
-    dim = light ? 0xff52647b : 0xffa8b9cf;
-    blue = light ? 0xff1762c9 : 0xff65c5ff;
-    border = light ? 0xffd5dfeb : 0xff243d57;
+    ui = new GarageStyle(this);
+    bg = ui.bg;
+    card = ui.panel;
+    ink = ui.ink;
+    dim = ui.muted;
+    blue = ui.accent;
+    border = ui.stroke;
     if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
     draw();
   }
@@ -122,7 +124,9 @@ public final class RecordsActivity extends Activity {
   private void action(LinearLayout parent, String text, Runnable job) {
     TextView v = label(parent, text, 15, blue, true);
     v.setGravity(17);
-    v.setBackground(shape(card, 14));
+    v.setBackground(ui.touch(ui.field, border, 14));
+    v.setFocusable(true);
+    if (text.startsWith("Удалить")) v.setTextColor(ui.red);
     v.setMinHeight(dp(49));
     LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) v.getLayoutParams();
     p.topMargin = dp(4);
@@ -185,15 +189,7 @@ public final class RecordsActivity extends Activity {
       scroll.addView(root);
       page.addView(scroll);
       setContentView(page);
-      if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) {
-        final int bars =
-            android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                | android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
-        getWindow()
-            .getInsetsController()
-            .setSystemBarsAppearance(
-                GarageData.prefs(this).getBoolean("light", false) ? bars : 0, bars);
-      }
+      ui.bars(this);
       String heading =
           documents ? "Документы" : part == null ? "История обслуживания" : part.optString("name");
       label(root, heading, 25, ink, true).setPadding(0, 0, 0, dp(16));
@@ -233,8 +229,8 @@ public final class RecordsActivity extends Activity {
               Deadlines.date(item) + "   ·   " + Deadlines.status(left),
               14,
               left < 0
-                  ? 0xfff35d60
-                  : left <= GarageData.prefs(this).getInt(Deadlines.DAYS, 7) ? 0xffe09325 : dim,
+                  ? ui.red
+                  : left <= GarageData.prefs(this).getInt(Deadlines.DAYS, 7) ? ui.warning : dim,
               false);
         } else
           label(
@@ -397,55 +393,70 @@ public final class RecordsActivity extends Activity {
   }
 
   private void confirm(String message, Runnable job) {
-    new AlertDialog.Builder(this)
-        .setMessage(message)
-        .setNegativeButton("Отмена", null)
-        .setPositiveButton("Удалить", (d, i) -> job.run())
+    new GarageDialog(this)
+        .title("Подтверди удаление")
+        .message(message)
+        .negative("Отмена", null)
+        .dangerous()
+        .positive("Удалить", (d, i) -> job.run())
         .show();
   }
 
   private void edit(JSONObject item) {
     LinearLayout form = new LinearLayout(this);
-    form.setPadding(dp(20), dp(6), dp(20), dp(10));
+
     form.setOrientation(LinearLayout.VERTICAL);
     EditText first = new EditText(this), notes = new EditText(this);
     first.setSingleLine();
     first.setHint(documents ? "Страховка, техосмотр…" : "Стоимость, грн");
     if (!documents) first.setInputType(8194);
     if (item != null) first.setText(item.optString(documents ? "name" : "price"));
+    ui.caption(form, documents ? "Название" : "Стоимость, грн");
+    ui.input(first);
     form.addView(first);
+    if (documents) ui.caption(form, "Действует до");
     TextView date = label(form, "", 16, blue, true);
     LocalDate[] expiry = {LocalDate.now().plusYears(1)};
     if (documents) {
       if (item != null) expiry[0] = LocalDate.parse(item.optString("date"));
-      date.setText("До  " + expiry[0].format(Deadlines.SHORT) + "   ›");
-      date.setMinHeight(dp(50));
-      date.setGravity(16);
+      date.setText(expiry[0].format(Deadlines.SHORT));
+      ui.selector(date, GarageIcon.Mark.DATE);
       date.setOnClickListener(
-          v ->
-              new DatePickerDialog(
-                      this,
-                      (picker, y, m, d) -> {
-                        expiry[0] = LocalDate.of(y, m + 1, d);
-                        date.setText("До  " + expiry[0].format(Deadlines.SHORT) + "   ›");
-                      },
-                      expiry[0].getYear(),
-                      expiry[0].getMonthValue() - 1,
-                      expiry[0].getDayOfMonth())
-                  .show());
+          v -> {
+            DatePicker picker = new DatePicker(this);
+            LocalDate initial = expiry[0];
+            picker.init(
+                initial.getYear(), initial.getMonthValue() - 1, initial.getDayOfMonth(), null);
+            picker.setFirstDayOfWeek(java.util.Calendar.MONDAY);
+            new GarageDialog(this)
+                .title("Срок действия")
+                .content(picker)
+                .negative("Назад", null)
+                .positive(
+                    "Выбрать",
+                    (dialog, w) -> {
+                      picker.clearFocus();
+                      expiry[0] =
+                          LocalDate.of(
+                              picker.getYear(), picker.getMonth() + 1, picker.getDayOfMonth());
+                      date.setText(expiry[0].format(Deadlines.SHORT));
+                    })
+                .show();
+          });
     } else date.setVisibility(View.GONE);
-    notes.setHint("Заметка");
+    ui.caption(form, "Заметка");
+    ui.input(notes);
+    notes.setHint("Необязательно");
     notes.setMaxLines(4);
     if (item != null) notes.setText(item.optString("note"));
     form.addView(notes);
     AlertDialog dlg =
-        new AlertDialog.Builder(this)
-            .setTitle(documents ? "Документ" : "Обслуживание")
-            .setView(form)
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Сохранить", null)
-            .create();
-    dlg.show();
+        new GarageDialog(this)
+            .title(documents ? "Документ" : "Обслуживание")
+            .content(form)
+            .negative("Отмена", null)
+            .positive("Сохранить", null)
+            .open();
     dlg.getButton(AlertDialog.BUTTON_POSITIVE)
         .setOnClickListener(
             v -> {
@@ -474,12 +485,12 @@ public final class RecordsActivity extends Activity {
                 if (documents
                     && item == null
                     && !GarageData.prefs(this).getBoolean(Deadlines.ENABLED, false)) {
-                  new AlertDialog.Builder(this)
-                      .setTitle("Напоминать о документах?")
-                      .setMessage(
+                  new GarageDialog(this)
+                      .title("Напоминать о документах?")
+                      .message(
                           "За 7 дней до окончания срока. Интервал можно изменить в разделе «Ещё».")
-                      .setNegativeButton("Позже", null)
-                      .setPositiveButton("Включить", (d, w) -> enable(this))
+                      .negative("Позже", null)
+                      .positive("Включить", (d, w) -> enable(this))
                       .show();
                 }
               } catch (Exception ex) {
@@ -545,8 +556,7 @@ public final class RecordsActivity extends Activity {
         return;
       }
       busy = true;
-      android.app.ProgressDialog progress =
-          android.app.ProgressDialog.show(this, null, "Сохраняю вложения…", true, false);
+      GarageDialog progress = GarageDialog.progress(this, "Сохраняю вложения…");
       new Thread(
               () -> {
                 ArrayList<JSONObject> fresh = new ArrayList<>();
